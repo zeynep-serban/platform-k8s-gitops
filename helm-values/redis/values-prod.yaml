@@ -1,0 +1,66 @@
+# Bitnami Redis values for Faz 24 Meeting Intelligence production queue.
+#
+# Scope: PR-queue-01 #23. This file defines the Redis runtime substrate only.
+# Producer/consumer behavior is implemented in later platform-backend/platform-ai
+# items via XADD/XREADGROUP and the queue config below.
+
+global:
+  storageClass: local-path
+
+architecture: standalone
+
+auth:
+  enabled: true
+  existingSecret: redis-auth
+  existingSecretPasswordKey: redis-password
+
+commonConfiguration: |-
+  appendonly yes
+  maxmemory 1gb
+  maxmemory-policy noeviction
+
+master:
+  count: 1
+  persistence:
+    enabled: true
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1536Mi
+
+replica:
+  replicaCount: 0
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    labels:
+      release: kube-prometheus-stack
+      app.kubernetes.io/part-of: meeting-intelligence
+
+networkPolicy:
+  # Client pod labels for audio-gateway-service/live-stt-service are finalized in
+  # later PR-queue items. Keep chart netpol disabled here to avoid blocking the
+  # queue path before producer/consumer manifests exist.
+  enabled: false
+
+extraDeploy:
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: meeting-redis-queue-config
+      labels:
+        app.kubernetes.io/name: meeting-redis
+        app.kubernetes.io/component: queue-config
+        app.kubernetes.io/part-of: meeting-intelligence
+    data:
+      AUDIO_QUEUE_STREAM: meeting:audio:chunks
+      AUDIO_QUEUE_CONSUMER_GROUP: live-stt-service
+      AUDIO_QUEUE_MAXLEN_APPROX: "100000"
+      AUDIO_QUEUE_IDEMPOTENCY_TTL_SECONDS: "86400"
