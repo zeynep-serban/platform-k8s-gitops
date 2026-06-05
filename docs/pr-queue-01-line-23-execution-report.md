@@ -185,6 +185,155 @@ helm template meeting-redis bitnami/redis \
 | `platform-backend#433` open | Board Done ile target issue state ayrisik | This branch documents and implements missing desired-state |
 | Vault seed operator-bound | ESO Ready olmazsa Redis auth secret gelmez | README + ExternalSecret comments include seed path |
 
+## Halil Bey'e Sorulacak Kanit Sorusu
+
+Bu soru henuz sorulmadi. Bu branch, beklemeden guvenli fork branch olarak
+hazirlandi; upstream'e PR acilmadi.
+
+Sorulacak net soru:
+
+```text
+#23 platform-ai board'da Done gorunuyor; fakat platform-ai#23 yorumlari isi
+platform-backend#433'e tasimis ve platform-backend#433 hala OPEN.
+platform-k8s-gitops/main icinde helm-values/redis/ yok.
+
+#23 icin merge edilmis PR/link var mi?
+Varsa hangi repo/PR canonical?
+Yoksa zeynep-serban/platform-k8s-gitops
+feature/pr-queue-01-redis-bounded-infra branch'i uzerinden devam edelim mi?
+```
+
+## Eger Halil Bey Mevcut Link/PR Gonderirse Ne Degisecek?
+
+Bu branch'in amaci "eksik gorunen #23'u dogru repo'da hazirlamak"tir. Eger
+Halil Bey #23'un zaten baska yerde tamamlandigini kanitlarsa, asagidaki karar
+agaci uygulanir.
+
+### Senaryo A — Halil Bey'in PR'i ayni dosyalari sagliyorsa
+
+Bu branch PR'a donusturulmez. Gerekirse branch silinir.
+
+Etkilenecek dosyalar:
+
+```text
+helm-values/redis/README.md
+helm-values/redis/values-test.yaml
+helm-values/redis/values-prod.yaml
+kustomize/overlays/test/eso/redis/externalsecret-redis-auth.yaml
+kustomize/overlays/prod/eso/redis/externalsecret-redis-auth.yaml
+kustomize/overlays/test/eso/kustomization.yaml
+kustomize/overlays/prod/eso/kustomization.yaml
+docs/pr-queue-01-line-23-execution-report.md
+```
+
+Beklenen aksiyon:
+
+```text
+No upstream PR. Keep branch as audit/evidence or delete fork branch.
+```
+
+### Senaryo B — Halil Bey'in PR'i farkli isim/path kullaniyorsa
+
+Bu branch canonical isimlere gore revize edilir.
+
+Muhtemel degisecek alanlar:
+
+```text
+release name: meeting-redis
+Secret name: redis-auth
+Secret key: redis-password
+Vault path: kv/platform/meeting/redis/test|prod
+stream name: meeting:audio:chunks
+consumer group: live-stt-service
+ConfigMap name: meeting-redis-queue-config
+ServiceMonitor labels
+namespace assumptions: platform-test/platform-prod
+```
+
+Beklenen aksiyon:
+
+```text
+Rebase/adapt branch to canonical PR naming; do not duplicate resources.
+```
+
+### Senaryo C — Halil Bey'in PR'i sadece dokuman/ADR ise, manifest yoksa
+
+Bu branch uygulanabilir implementation branch olarak kalir.
+
+Beklenen aksiyon:
+
+```text
+Use this branch as #23 implementation candidate.
+```
+
+### Senaryo D — Halil Bey Redis'i Helm disinda operator/managed service ile istiyorsa
+
+Bu branch planla uyumlu olmayabilir ve revize gerekir.
+
+Degisecek dosyalar:
+
+```text
+helm-values/redis/*
+```
+
+Muhtemel yeni kaynaklar:
+
+```text
+kustomize/base veya overlays altinda managed Redis endpoint Secret/Service
+ExternalName veya operator CR
+```
+
+Beklenen aksiyon:
+
+```text
+Stop before PR. Align with canonical architecture decision.
+```
+
+## Sapma ve Duplicate Is Riski
+
+### Sapma var mi?
+
+Plan metnine gore kritik sapma yok:
+
+```text
+values-test.yaml + values-prod.yaml eklendi
+ESO redis-auth eklendi
+Vault path kv/platform/meeting/redis/* kullanildi
+bounded queue max size config eklendi
+Redis exporter/Prometheus config eklendi
+```
+
+Kontrollu farklar:
+
+| Konu | Neden farkli/yorumlu? | Risk |
+| --- | --- | --- |
+| `kv/platform/meeting/redis/test|prod` | Issue wildcard `*` net property/env belirtmiyordu | Halil Bey tek path isterse revize edilir |
+| NetworkPolicy disabled | Producer/consumer pod label'lari #24/#25'te netlesecek | Redis daha acik; sonradan netpol eklenmeli |
+| ServiceMonitor same namespace | Cross-namespace selector karmasasini onlemek | Monitoring stack selector ayarina gore label revizesi gerekebilir |
+| Standalone Redis | #23 HA gereksinimi yazmiyor | Prod HA istenirse values-prod revize edilir |
+
+### Duplicate is riski nedir?
+
+Eger Halil Bey'in gizli/ayri PR'i varsa, bu branch ayni isi tekrar ediyor
+olabilir. Bu proje coker anlamina gelmez; cunku:
+
+```text
+upstream'e push yok
+PR yok
+cluster apply yok
+```
+
+Risk sadece:
+
+```text
+zaman kaybi
+isim/path farkindan conflict
+iki Redis release/Secret tanimi olusma ihtimali
+```
+
+Bu yuzden branch upstream'e tasinmadan once Halil Bey'den canonical PR/link
+kaniti istenmelidir.
+
 ## Bizim STT Isleriyle Uyumu
 
 This #23 branch does not touch `platform-ai` worker code. It provides the queue
